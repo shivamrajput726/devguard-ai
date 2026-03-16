@@ -12,6 +12,11 @@ export type TrendPoint = {
   error_count: number;
 };
 
+export type HealthStatus = {
+  ok: boolean;
+  db_ok: boolean;
+};
+
 export type Incident = {
   id: number;
   title: string;
@@ -23,3 +28,16 @@ export type Incident = {
   log_entry_id?: number | null;
 };
 
+export type LogEntry = {
+  id: number;
+  service_name: string;
+  level: string;
+  message: string;
+  metadata_json?: Record<string, unknown> | null;
+  timestamp: string;
+};
+
+export type ProcessMetrics = {
+  residentMemoryBytes: number | null;
+  cpuSecondsTotal: number | null;
+};

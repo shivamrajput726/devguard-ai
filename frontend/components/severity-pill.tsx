@@ -10,9 +10,8 @@ function pill(severity: string): { label: string; className: string } {
 export function SeverityPill({ severity }: { severity: string }) {
   const p = pill(severity);
   return (
-    <span className={`rounded-full border px-2 py-1 text-xs ${p.className}`}>
+    <span className={`rounded-full border px-2 py-1 text-[11px] font-medium ${p.className}`}>
       {p.label}
     </span>
   );
 }
-

@@ -1,8 +1,27 @@
-import type { Incident, OverviewStats, TrendPoint } from "@/lib/types";
+import type {
+  HealthStatus,
+  Incident,
+  LogEntry,
+  OverviewStats,
+  ProcessMetrics,
+  TrendPoint,
+} from "@/lib/types";
 import { getToken } from "@/lib/auth";
 
 function apiBase(): string {
   return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+}
+
+export class ApiError extends Error {
+  status: number;
+  body?: string;
+
+  constructor(status: number, message: string, body?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+  }
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -15,7 +34,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${apiBase()}${path}`, { ...init, headers });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
+    let message = text || `Request failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.detail && typeof parsed.detail === "string") message = parsed.detail;
+    } catch {}
+    throw new ApiError(res.status, message, text);
   }
   return (await res.json()) as T;
 }
@@ -30,9 +54,21 @@ export async function login(email: string, password: string): Promise<string> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const text = await res.text();
+    let message = text || `Request failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.detail && typeof parsed.detail === "string") message = parsed.detail;
+    } catch {}
+    throw new ApiError(res.status, message, text);
+  }
   const data = (await res.json()) as { access_token: string };
   return data.access_token;
+}
+
+export async function getHealth(): Promise<HealthStatus> {
+  return apiFetch<HealthStatus>("/api/v1/healthz");
 }
 
 export async function getOverview(): Promise<OverviewStats> {
@@ -47,3 +83,45 @@ export async function getIncidents(): Promise<Incident[]> {
   return apiFetch<Incident[]>("/api/v1/incidents");
 }
 
+export async function resolveIncident(incidentId: number): Promise<Incident> {
+  return apiFetch<Incident>(`/api/v1/incidents/${incidentId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: "resolved" }),
+  });
+}
+
+export async function getLogs(limit: number): Promise<LogEntry[]> {
+  const bounded = Math.max(1, Math.min(limit, 200));
+  return apiFetch<LogEntry[]>(`/api/v1/logs?limit=${bounded}`);
+}
+
+function parseUnlabeledMetric(text: string, name: string): number | null {
+  const prefix = `${name} `;
+  const lines = text.split("\n");
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith(prefix)) {
+      const parts = line.split(/\s+/);
+      if (parts.length < 2) return null;
+      const v = Number(parts[1]);
+      return Number.isFinite(v) ? v : null;
+    }
+  }
+  return null;
+}
+
+export async function getProcessMetrics(): Promise<ProcessMetrics> {
+  const res = await fetch(`${apiBase()}/metrics`, {
+    headers: { Accept: "text/plain" },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new ApiError(res.status, text || `Request failed (${res.status})`, text);
+  }
+  const text = await res.text();
+  return {
+    residentMemoryBytes: parseUnlabeledMetric(text, "process_resident_memory_bytes"),
+    cpuSecondsTotal: parseUnlabeledMetric(text, "process_cpu_seconds_total"),
+  };
+}
