@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: "DevGuard AI"
+    orgId: 1
+    folder: "DevGuard AI"
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards
+
