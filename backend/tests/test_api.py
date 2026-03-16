@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
 
 async def _get_auth_headers(client, *, email: str, password: str) -> dict[str, str]:
     reg = await client.post("/api/v1/auth/register", json={"email": email, "password": password})
@@ -51,4 +55,3 @@ async def test_dashboard_overview(client):
     payload = overview.json()
     assert "logs_24h" in payload
     assert "open_incidents" in payload
-
