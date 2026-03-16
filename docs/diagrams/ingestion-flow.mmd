@@ -1,0 +1,24 @@
+sequenceDiagram
+  participant Client as Client/Agent
+  participant API as FastAPI
+  participant DB as PostgreSQL
+  participant Detector as Incident Detector
+  participant OpenAI as OpenAI API
+  participant Alerts as Slack/SMTP
+
+  Client->>API: POST /api/v1/logs/ingest (JWT)
+  API->>DB: Insert log_entry
+  API-->>Client: 202 Accepted (log_id)
+
+  API->>Detector: Background task (log_id)
+  Detector->>DB: Load log_entry
+  alt OpenAI enabled
+    Detector->>OpenAI: Classify + summarize
+  else OpenAI disabled/unavailable
+    Detector->>Detector: Heuristic classification
+  end
+  alt Incident detected
+    Detector->>DB: Insert incident
+    Detector->>Alerts: Send notification (optional)
+  end
+

@@ -1,0 +1,18 @@
+flowchart LR
+  Browser["Next.js Dashboard"] -->|"JWT"| API["FastAPI (REST)"]
+
+  subgraph Backend["Backend"]
+    API --> DB[("PostgreSQL")]
+    API -->|"Background task"| Detector["Incident detector"]
+    Detector -->|"AI classification (optional)"| OpenAI["OpenAI API"]
+    Detector -->|"Create incident"| DB
+    Detector -->|"Slack/SMTP"| Alerts["Alerting"]
+    API --> Metrics["/metrics (Prometheus)"]
+  end
+
+  subgraph Monitoring["Monitoring"]
+    Prom["Prometheus"] --> Graf["Grafana"]
+  end
+
+  Metrics --> Prom
+
