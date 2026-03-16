@@ -21,9 +21,13 @@ async def analyze_and_raise_if_needed(db: AsyncSession, log_id: int) -> None:
     if log_entry is None:
         return
 
+    level = (log_entry.level or "").upper()
+    if level in {"DEBUG", "INFO"}:
+        return
+
     analysis = await analyzer.analyze(
         service_name=log_entry.service_name,
-        level=log_entry.level,
+        level=level,
         message=log_entry.message,
         metadata=log_entry.metadata_json,
     )
@@ -47,4 +51,3 @@ async def analyze_and_raise_if_needed(db: AsyncSession, log_id: int) -> None:
         await send_email_alert(incident)
     except Exception:
         logger.exception("Alerting failed")
-
