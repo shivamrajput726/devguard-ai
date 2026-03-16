@@ -3,6 +3,9 @@
 backend/.env
 frontend/.env
 
+# Local docker CLI config (workarounds)
+.docker-config/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -27,4 +30,3 @@ pnpm-debug.log*
 Thumbs.db
 Desktop.ini
 .DS_Store
-
